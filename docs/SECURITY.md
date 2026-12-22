@@ -32,3 +32,17 @@
 3. Definir `app_metadata: { "role": "admin" }` no usuário administrador (ou configurar `ADMIN_EMAILS`).
 4. Nunca expor `SUPABASE_SERVICE_ROLE_KEY` no cliente (`NEXT_PUBLIC_*`).
 5. Configurar provedor distribuído de `RateLimiter` (ex.: Upstash Redis) caso o deploy escale horizontalmente.
+
+
+## 6. Auditoria de Dependências (`npm audit`)
+
+Última verificação: `9 vulnerabilities (3 moderate, 2 high, 4 critical)`. **Todas** exigem atualização de *major version* (`isSemVerMajor: true`), não havendo *patches* compatíveis nas majors atuais:
+
+| Pacote | Instalado | Correção | Tipo / Risco Real no Projeto | Decisão |
+|---|---|---|---|---|
+| `next` | `14.2.35` | `16.5.3` | Produção (SSR/Server Actions). Riscos de Image Optimizer mitigados com `images.unoptimized: true`. | Adiado (requer plano de migração Next 14 → 16). |
+| `postcss` | nested em `next` | `16.5.3` | Build-time apenas (CSS). Sem exposição em runtime. | Adiado junto com `next`. |
+| `zod` | `3.25.76` | `4.6.7` | Produção (validação de inputs). Schemas atuais têm limites de tamanho/comprimento (`max()`). | Adiado (requer migração Zod 3 → 4). |
+| `vitest`, `tinypool`, `vite`, `vite-node`, `esbuild`, `@vitest/mocker` | `vitest@2.1.9` | `5.1.2` | `devDependencies` apenas (não vão para produção). | Adiado (requer migração Vitest 2 → 5). |
+
+**Política de manutenção:** Não utilizar `npm audit fix --force`. Atualizar majors apenas em janelas dedicadas com testes de regressão completos.
