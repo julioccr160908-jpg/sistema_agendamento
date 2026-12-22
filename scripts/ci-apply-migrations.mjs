@@ -68,6 +68,8 @@ async function main() {
 
     // Grants padrão do Supabase para que as políticas RLS sejam efetivamente avaliadas
     await client.query(`
+      grant usage on schema auth to anon, authenticated;
+      grant execute on function auth.jwt() to anon, authenticated;
       grant usage on schema public to anon, authenticated;
       grant select, insert, update, delete on all tables in schema public to anon, authenticated;
     `);
