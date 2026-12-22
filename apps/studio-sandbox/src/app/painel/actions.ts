@@ -223,7 +223,9 @@ export async function listBusinessHoursAction(professionalId?: string | null): P
   }
 }
 
-export const listAllBusinessHoursAction = () => listBusinessHoursAction();
+export async function listAllBusinessHoursAction(): Promise<ActionResult<BusinessHour[]>> {
+  return listBusinessHoursAction();
+}
 
 /** Dados iniciais da tela de disponibilidade com uma única validação da sessão. */
 export async function getAvailabilityPageDataAction(): Promise<ActionResult<{ businessHours: BusinessHour[]; professionals: Professional[] }>> {
@@ -296,7 +298,9 @@ export async function listTimeOffsAction(professionalId?: string | null): Promis
   }
 }
 
-export const listAllTimeOffsAction = () => listTimeOffsAction();
+export async function listAllTimeOffsAction(): Promise<ActionResult<TimeOff[]>> {
+  return listTimeOffsAction();
+}
 
 export async function createTimeOffAction(input: CreateTimeOffInput): Promise<ActionResult<TimeOff>> {
   try {
@@ -347,7 +351,9 @@ export async function listHolidaysAction(): Promise<ActionResult<Holiday[]>> {
   }
 }
 
-export const listAllHolidaysAction = () => listHolidaysAction();
+export async function listAllHolidaysAction(): Promise<ActionResult<Holiday[]>> {
+  return listHolidaysAction();
+}
 
 export async function createHolidayAction(input: CreateHolidayInput): Promise<ActionResult<Holiday>> {
   try {

@@ -37,7 +37,7 @@ export async function requireAdminUser() {
     throw new UnauthorizedError('Autenticação indisponível');
   }
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
