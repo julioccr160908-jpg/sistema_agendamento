@@ -23,9 +23,13 @@ jobs:
       - name: Export Supabase local env
         run: |
           STATUS="$(supabase status -o env)"
-          echo "SUPABASE_LOCAL_URL=$(echo "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
-          echo "SUPABASE_LOCAL_ANON_KEY=$(echo "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
-          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$(echo "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          API_URL="$(echo "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')"
+          ANON_KEY="$(echo "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')"
+          SR_KEY="$(echo "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')"
+          echo "::add-mask::$SR_KEY"
+          echo "SUPABASE_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SR_KEY" >> "$GITHUB_ENV"
       - name: Run Supabase Auth E2E tests
         run: npx vitest run packages/booking-core/src/services/supabase-auth-e2e.test.ts
       - name: Stop Supabase local
