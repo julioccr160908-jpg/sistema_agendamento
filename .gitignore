@@ -1,0 +1,31 @@
+# Dependências
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Produção
+build/
+dist/
+
+# Ambiente — credenciais por instalação, NUNCA versionar
+.env
+.env.local
+.env.production
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Testes
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# Supabase CLI
+supabase/.temp/
+
+.vercel
