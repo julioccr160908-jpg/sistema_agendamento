@@ -2,6 +2,9 @@
   "name": "@agendamento/booking-core",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "description": "Núcleo reutilizável do sistema de agendamento: domínio, serviços, validação, repositórios Supabase e UI.",
   "type": "module",
   "main": "./src/index.ts",
