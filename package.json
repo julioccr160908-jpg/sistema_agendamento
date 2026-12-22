@@ -13,7 +13,7 @@
     "dev": "npm run dev -w @agendamento/studio-sandbox",
     "build:core": "npm run build -w @agendamento/booking-core",
     "test": "vitest run",
-    "test:integration": "vitest run packages/booking-core/src/services/audit-lgpd.integration.test.ts",
+    "test:integration": "vitest run packages/booking-core/src/services/audit-lgpd.integration.test.ts packages/booking-core/src/services/rls-roles.integration.test.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p apps/studio-sandbox && tsc --noEmit -p packages/booking-core"
   },

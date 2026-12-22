@@ -65,6 +65,13 @@ async function main() {
       console.log(`[CI_MIGRATIONS] Aplicando ${file}...`);
       await client.query(sql);
     }
+
+    // Grants padrão do Supabase para que as políticas RLS sejam efetivamente avaliadas
+    await client.query(`
+      grant usage on schema public to anon, authenticated;
+      grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+    `);
+
     console.log(`[CI_MIGRATIONS] OK — ${files.length} migrations aplicadas.`);
   } finally {
     await client.end();
