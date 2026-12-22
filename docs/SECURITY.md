@@ -36,13 +36,11 @@
 
 ## 6. Auditoria de Dependências (`npm audit`)
 
-Última verificação: `9 vulnerabilities (3 moderate, 2 high, 4 critical)`. **Todas** exigem atualização de *major version* (`isSemVerMajor: true`), não havendo *patches* compatíveis nas majors atuais:
+Última verificação na branch `main`: **`found 0 vulnerabilities`**.
 
-| Pacote | Instalado | Correção | Tipo / Risco Real no Projeto | Decisão |
-|---|---|---|---|---|
-| `next` | `14.2.35` | `16.5.3` | Produção (SSR/Server Actions). Riscos de Image Optimizer mitigados com `images.unoptimized: true`. | Adiado (requer plano de migração Next 14 → 16). |
-| `postcss` | nested em `next` | `16.5.3` | Build-time apenas (CSS). Sem exposição em runtime. | Adiado junto com `next`. |
-| `zod` | `3.25.76` | `4.6.7` | Produção (validação de inputs). Schemas atuais têm limites de tamanho/comprimento (`max()`). | Adiado (requer migração Zod 3 → 4). |
-| `vitest`, `tinypool`, `vite`, `vite-node`, `esbuild`, `@vitest/mocker` | `vitest@2.1.9` | `5.1.2` | `devDependencies` apenas (não vão para produção). | Adiado (requer migração Vitest 2 → 5). |
+As 9 vulnerabilidades anteriores foram eliminadas de forma controlada em PRs sequenciais:
+- **PR #1:** `vitest` (`2.1.9` → `5.1.2`) e `vite` (`5.4.21` → `8.4.5`), removendo `tinypool`, `vite-node`, `esbuild` e `@vitest/mocker` vulneráveis.
+- **PR #2:** `zod` (`3.25.76` → `^4.6.7`), corrigindo `GHSA-mrhx-c7xc-m3w5`.
+- **PR #3:** `next` (`14.2.35` → `16.5.3`) e `react`/`react-dom` (`18.3.1` → `19.3.1`), corrigindo os avisos de `next` e `postcss` nested.
 
-**Política de manutenção:** Não utilizar `npm audit fix --force`. Atualizar majors apenas em janelas dedicadas com testes de regressão completos.
+**Política de manutenção:** Não utilizar `npm audit fix --force`. Atualizar majors apenas em branches dedicadas com validação completa no CI.

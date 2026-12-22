@@ -5,11 +5,10 @@ const PUBLIC_ROUTES = ['/', '/agendar', '/api/public'];
 // Rotas do painel que precisam de autenticação
 const PROTECTED_PREFIX = '/painel';
 
-export async function middleware(request: NextRequest) {
-  // O middleware faz apenas um redirecionamento rápido quando não existe
-  // cookie de sessão. Validar o usuário com getUser() aqui consultava o Supabase
-  // em toda navegação do painel. A autorização real continua em cada Server
-  // Action e API, que chamam requireAdminUser()/auth.getUser() antes dos dados.
+export async function proxy(request: NextRequest) {
+  // O proxy faz apenas um redirecionamento rápido quando não existe
+  // cookie de sessão. A autorização real continua em cada Server Action e API,
+  // que chamam requireAdminUser()/auth.getUser() antes de acessar os dados.
   const { pathname } = request.nextUrl;
   const isProtected = pathname.startsWith(PROTECTED_PREFIX);
   const isPublic = PUBLIC_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
