@@ -19,6 +19,3 @@ export * from './services/rate-limit';
 // Repositórios (Supabase — recebem client injetado)
 export { SupabaseBookingRepo } from './supabase/repositories';
 export type { BookingCoreRepo } from './supabase/repositories';
-
-// UI (componentes React) — reexportado também via subpath `./ui`
-export * from './ui';

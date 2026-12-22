@@ -51,6 +51,7 @@ describe('requireAdminUser', () => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+    delete process.env.ADMIN_EMAILS;
   });
 
   it('lança UnauthorizedError quando não há usuário autenticado', async () => {
@@ -59,8 +60,25 @@ describe('requireAdminUser', () => {
     await expect(requireAdminUser()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
-  it('retorna o usuário quando a sessão é válida', async () => {
-    const fakeUser = { id: 'user-1', email: 'admin@example.com' };
+  it('bloqueia usuário autenticado sem role admin', async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: 'user-2', email: 'cliente@example.com', app_metadata: { role: 'user' } } },
+      error: null,
+    });
+    const { requireAdminUser, UnauthorizedError } = await import('../supabase/auth');
+    await expect(requireAdminUser()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('permite usuário com app_metadata.role === admin', async () => {
+    const fakeUser = { id: 'user-1', email: 'admin@example.com', app_metadata: { role: 'admin' } };
+    mockGetUser.mockResolvedValue({ data: { user: fakeUser }, error: null });
+    const { requireAdminUser } = await import('../supabase/auth');
+    await expect(requireAdminUser()).resolves.toEqual(fakeUser);
+  });
+
+  it('permite usuário listado em ADMIN_EMAILS quando role não está definido', async () => {
+    process.env.ADMIN_EMAILS = 'dono@example.com';
+    const fakeUser = { id: 'user-3', email: 'dono@example.com', app_metadata: {} };
     mockGetUser.mockResolvedValue({ data: { user: fakeUser }, error: null });
     const { requireAdminUser } = await import('../supabase/auth');
     await expect(requireAdminUser()).resolves.toEqual(fakeUser);

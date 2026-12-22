@@ -43,6 +43,7 @@ interface DashboardData {
     customer: string;
     status: 'pending' | 'confirmed' | 'cancelled';
   }>;
+  topServices?: Array<{ name: string; count: number }>;
 }
 
 export default function PainelPage() {
@@ -96,7 +97,22 @@ export default function PainelPage() {
             </div>
           ))}
         </div>
-      </main>
+        {data?.topServices && data.topServices.length > 0 && (
+        <section className="rounded-xl border border-neutral-200 bg-white p-6">
+          <h2 className="text-base font-semibold text-neutral-900 mb-4">Serviços mais solicitados na semana</h2>
+          <ul className="space-y-2.5">
+            {data.topServices.map((srv) => (
+              <li key={srv.name} className="flex items-center justify-between text-sm">
+                <span className="text-neutral-700 font-medium">{srv.name}</span>
+                <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
+                  {srv.count} {srv.count === 1 ? 'agendamento' : 'agendamentos'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
     );
   }
 
@@ -109,7 +125,22 @@ export default function PainelPage() {
         <div className="p-4 text-red-600 bg-red-50 border border-red-200 rounded-lg" role="alert">
           {error}
         </div>
-      </main>
+        {data?.topServices && data.topServices.length > 0 && (
+        <section className="rounded-xl border border-neutral-200 bg-white p-6">
+          <h2 className="text-base font-semibold text-neutral-900 mb-4">Serviços mais solicitados na semana</h2>
+          <ul className="space-y-2.5">
+            {data.topServices.map((srv) => (
+              <li key={srv.name} className="flex items-center justify-between text-sm">
+                <span className="text-neutral-700 font-medium">{srv.name}</span>
+                <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
+                  {srv.count} {srv.count === 1 ? 'agendamento' : 'agendamentos'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
     );
   }
 
@@ -374,6 +405,21 @@ export default function PainelPage() {
           </Link>
         </div>
       </section>
+      {data?.topServices && data.topServices.length > 0 && (
+        <section className="rounded-xl border border-neutral-200 bg-white p-6">
+          <h2 className="text-base font-semibold text-neutral-900 mb-4">Serviços mais solicitados na semana</h2>
+          <ul className="space-y-2.5">
+            {data.topServices.map((srv) => (
+              <li key={srv.name} className="flex items-center justify-between text-sm">
+                <span className="text-neutral-700 font-medium">{srv.name}</span>
+                <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
+                  {srv.count} {srv.count === 1 ? 'agendamento' : 'agendamentos'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

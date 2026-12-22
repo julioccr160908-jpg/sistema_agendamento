@@ -43,9 +43,16 @@ export function SlotGrid({ slots, selected, onSelect, disabled }: SlotGridProps)
             aria-selected={isSel}
             disabled={!canPick}
             onClick={() => canPick && onSelect?.(slot)}
-            className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${statusStyles[slot.status]} ${
-              isSel ? 'border-neutral-900 bg-neutral-900 text-white' : ''
-            }`}
+            style={
+              isSel
+                ? {
+                    borderColor: 'var(--color-primary, #171717)',
+                    backgroundColor: 'var(--color-primary, #171717)',
+                    color: '#ffffff',
+                  }
+                : undefined
+            }
+            className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${statusStyles[slot.status]}`}
           >
             {slot.label}
           </button>

@@ -25,13 +25,13 @@ import {
   type Professional,
 } from '@agendamento/booking-core';
 import { getAdminClient } from '../../lib/supabase/public';
+import type { ActionResult } from '../../lib/action-handler';
+import { resolvePublicTheme, type PublicTheme } from '../../lib/theme';
 
 /** Criação: 5 agendamentos por IP a cada 10 minutos. */
 const bookingRateLimiter = new InMemoryRateLimiter({ max: 5, windowMs: 10 * 60_000 });
 /** Consultas de disponibilidade: 120/min por IP (proteção a abuso). */
 const availabilityRateLimiter = new InMemoryRateLimiter({ max: 120, windowMs: 60_000 });
-
-type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 export async function getBookingCatalog(): Promise<ActionResult<{ services: Service[] }>> {
   try {
@@ -42,22 +42,12 @@ export async function getBookingCatalog(): Promise<ActionResult<{ services: Serv
   }
 }
 
-export async function getPublicTheme(): Promise<ActionResult<{ companyName: string; primaryColor: string; secondaryColor: string; logoUrl: string | null; themeMode: 'light' | 'dark' }>> {
+export async function getPublicTheme(): Promise<ActionResult<PublicTheme>> {
   try {
     const settings = await new SupabaseBookingRepo(getAdminClient()).findAllSettings();
-    const mode = settings?.site.themeMode ?? 'light';
-    const primary = settings?.site.primaryColor ?? '#b45309';
-    const secondary = settings?.site.secondaryColor ?? '#1e293b';
-    const readable = (color: string, fallback: string) => mode === 'dark' && /^#(?:0{6}|[0-3][0-9a-f]{5})$/i.test(color) ? fallback : color;
-    return { ok: true, data: {
-      companyName: settings?.site.companyName ?? 'Minha Empresa',
-      primaryColor: readable(primary, '#f59e0b'),
-      secondaryColor: readable(secondary, '#e2e8f0'),
-      logoUrl: settings?.site.logoUrl ?? null,
-      themeMode: mode,
-    }};
+    return { ok: true, data: resolvePublicTheme(settings?.site) };
   } catch {
-    return { ok: true, data: { companyName: 'Minha Empresa', primaryColor: '#b45309', secondaryColor: '#1e293b', logoUrl: null, themeMode: 'light' } };
+    return { ok: true, data: resolvePublicTheme(null) };
   }
 }
 

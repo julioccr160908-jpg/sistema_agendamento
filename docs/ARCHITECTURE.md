@@ -207,3 +207,14 @@ Custo estimado por cliente após o primeiro: horas, não dias.
 | **5. Público** | Wizard `/agendar` completo com 409 tratado | Agendamento E2E no sandbox |
 | **6. Distribuição** | Segunda instalação + GitHub Packages + runbook | Isolamento validado; atualização controlada testada |
 | **7. Produção** | Concorrência, segurança, monitoramento, checklist | Checklist de publicação aprovado |
+
+
+---
+
+## 3. Modularização e Responsabilidades (Fase 2)
+
+- **`@agendamento/booking-core` (`packages/booking-core/src/index.ts`)**: Exporta exclusivamente domínio (`domain/`), serviços (`services/`), validação (`validation/`) e repositórios (`supabase/`). Não reexporta componentes React.
+- **`@agendamento/booking-core/ui` (`packages/booking-core/src/ui/index.ts`)**: Subpath dedicado para componentes visuais reutilizáveis (`SlotGrid`), estilizados com suporte a CSS variables (`--color-primary`).
+- **`theme` (`apps/studio-sandbox/src/lib/theme.ts`)**: Centraliza a resolução de tema público (`resolvePublicTheme`) e contraste acessível a partir de `SiteSettings`.
+- **`action-handler` (`apps/studio-sandbox/src/lib/action-handler.ts`)**: Padroniza `ActionResult<T>` e `toActionError()` para Server Actions, preservando códigos de erro de domínio (`BookingError`) e autenticação (`UnauthorizedError`).
+- **`config` (`apps/studio-sandbox/src/config/site.ts`)**: Mantém fallbacks estáticos da instalação, complementados pelas configurações dinâmicas do banco.

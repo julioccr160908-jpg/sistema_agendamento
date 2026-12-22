@@ -30,6 +30,7 @@ export interface BookingValidationData {
 export interface BookingRepository {
   findServiceById(id: string): Promise<Service | null>;
   findProfessionalById(id: string): Promise<{ id: string; active: boolean } | null>;
+  listActiveProfessionalsForService?(serviceId: string): Promise<{ id: string }[]>;
   findSettings(): Promise<BookingSettings | null>;
   findBookingsForDay(
     startsAtUtc: Date,
@@ -73,6 +74,15 @@ export async function createBooking(
         ok: false,
         error: new BookingError('PROFESSIONAL_INACTIVE', 'Profissional indisponível.'),
       };
+    }
+    if (typeof repo.listActiveProfessionalsForService === 'function') {
+      const linked = await repo.listActiveProfessionalsForService(input.serviceId);
+      if (!linked.some((p) => p.id === input.professionalId)) {
+        return {
+          ok: false,
+          error: new BookingError('PROFESSIONAL_INACTIVE', 'Profissional não atende este serviço.'),
+        };
+      }
     }
   }
 

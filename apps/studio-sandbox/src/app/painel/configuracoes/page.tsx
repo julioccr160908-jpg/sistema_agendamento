@@ -9,12 +9,13 @@ import {
 } from '../actions';
 import type { BookingSettings, SiteSettings, UpdateSettingsInput, UpdateSiteSettingsInput } from '@agendamento/booking-core';
 import { getAdminCache, setAdminCache } from '../admin-cache';
+import { IdentidadeVisualPanel } from '../../../components/IdentidadeVisualPanel';
 
 const SECTIONS = [
   { key: 'business', label: 'Dados do estabelecimento', icon: '🏢' },
   { key: 'booking', label: 'Regras de agendamento', icon: '📅' },
   { key: 'notifications', label: 'Notificações', icon: '🔔' },
-  { key: 'appearance', label: 'Aparência', icon: '🎨' },
+  { key: 'appearance', label: 'Identidade Visual', icon: '🎨' },
 ] as const;
 
 type SectionKey = typeof SECTIONS[number]['key'];
@@ -432,7 +433,29 @@ export default function ConfiguracoesPage() {
       case 'appearance':
         return (
           <div className="space-y-6">
-            <h3 className="text-lg font-semibold">Personalização visual</h3>
+            <h3 className="text-lg font-semibold">Identidade Visual</h3>
+            <IdentidadeVisualPanel
+              initialPrimaryColor={formData.primaryColor}
+              initialSecondaryColor={formData.secondaryColor}
+              initialThemeMode={formData.themeMode === 'dark' ? 'dark' : 'light'}
+              companyName={formData.companyName ?? 'Minha Empresa'}
+              saving={submitting}
+              onSave={async (values) => {
+                setError(null);
+                setSuccess(null);
+                setSubmitting(true);
+                try {
+                  const res = await updateSiteSettingsAction(values);
+                  if (!res.ok) throw new Error(res.error);
+                  setFormData((prev) => ({ ...prev, ...values }));
+                  setSuccess('Identidade visual salva com sucesso.');
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Erro ao salvar identidade visual');
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

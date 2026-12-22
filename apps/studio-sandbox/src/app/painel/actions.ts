@@ -47,8 +47,7 @@ import {
 import { z } from 'zod';
 import { getAdminClient } from '../../lib/supabase/public';
 import { requireAdminUser, UnauthorizedError } from '../../lib/supabase/auth';
-
-type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
+import { toActionError, type ActionResult } from '../../lib/action-handler';
 
 /** Helper para instanciar repo com service_role somente após validar usuário autenticado. */
 async function getAuthorizedContext() {
@@ -444,7 +443,7 @@ export async function confirmBookingAction(id: string): Promise<ActionResult<voi
   try {
     const { user, repo } = await getAuthorizedContext();
     await repo.confirmBooking(id);
-    await repo.recordAuditLog({
+    await recordAuditSafely(repo, {
       actor: user.id,
       action: 'confirm',
       entity: 'booking',
@@ -452,7 +451,7 @@ export async function confirmBookingAction(id: string): Promise<ActionResult<voi
     });
     return { ok: true, data: undefined };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Erro ao confirmar agendamento' };
+    return toActionError(e, 'Erro ao confirmar agendamento');
   }
 }
 
@@ -460,7 +459,7 @@ export async function cancelBookingAction(id: string): Promise<ActionResult<void
   try {
     const { user, repo } = await getAuthorizedContext();
     await repo.cancelBooking(id);
-    await repo.recordAuditLog({
+    await recordAuditSafely(repo, {
       actor: user.id,
       action: 'cancel',
       entity: 'booking',
@@ -468,7 +467,7 @@ export async function cancelBookingAction(id: string): Promise<ActionResult<void
     });
     return { ok: true, data: undefined };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Erro ao cancelar agendamento' };
+    return toActionError(e, 'Erro ao cancelar agendamento');
   }
 }
 
@@ -483,7 +482,7 @@ export async function exportCustomerDataAction(email: string) {
     const validEmail = validateInput(lgpdEmailSchema, email);
     const { user, repo } = await getAuthorizedContext();
     const records = await repo.exportCustomerDataByEmail(validEmail);
-    await repo.recordAuditLog({
+    await recordAuditSafely(repo, {
       actor: user.id,
       action: 'export_pii',
       entity: 'booking',
@@ -491,7 +490,7 @@ export async function exportCustomerDataAction(email: string) {
     });
     return { ok: true as const, data: records };
   } catch (e) {
-    return { ok: false as const, error: e instanceof Error ? e.message : 'Erro ao exportar dados' };
+    return toActionError(e, 'Erro ao exportar dados');
   }
 }
 
@@ -500,7 +499,7 @@ export async function anonymizeCustomerDataAction(email: string): Promise<Action
     const validEmail = validateInput(lgpdEmailSchema, email);
     const { user, repo } = await getAuthorizedContext();
     const result = await repo.anonymizeCustomerDataByEmail(validEmail);
-    await repo.recordAuditLog({
+    await recordAuditSafely(repo, {
       actor: user.id,
       action: 'anonymize_pii',
       entity: 'booking',
@@ -508,6 +507,6 @@ export async function anonymizeCustomerDataAction(email: string): Promise<Action
     });
     return { ok: true, data: result };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Erro ao anonimizar dados' };
+    return toActionError(e, 'Erro ao anonimizar dados');
   }
 }
