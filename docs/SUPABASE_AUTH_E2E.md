@@ -1,0 +1,37 @@
+# Testes E2E de Autenticação Real (`SUPABASE_AUTH_E2E.md`)
+
+## Objetivo
+
+Validar o fluxo real de autenticação do **Supabase GoTrue** (emissão de JWT, `app_metadata.role`, tentativa de elevação via `updateUser()`, `refreshSession()`, `signOut()` e RLS real) em um workflow separado (`.github/workflows/supabase-auth-e2e.yml`), sem deixar o CI principal (`validate.yml`) lento.
+
+## Execução no GitHub Actions
+
+O workflow `Supabase Auth E2E` roda:
+- Manualmente via **Actions → Supabase Auth E2E → Run workflow** (`workflow_dispatch`).
+- Automaticamente toda segunda-feira às `06:00 UTC`.
+
+## Execução local no Windows 11 (Docker Desktop)
+
+1. Verifique se o Docker Desktop está em execução:
+   ```powershell
+   docker info
+   ```
+   Se não estiver, abra o Docker Desktop manualmente antes de continuar.
+2. Inicie apenas os serviços essenciais (economiza RAM em máquinas de 8 GB):
+   ```powershell
+   supabase start --exclude studio,imgproxy,inbucket,logflare,vector,edge-runtime
+   ```
+3. Defina as variáveis retornadas por `supabase status`:
+   ```powershell
+   $env:SUPABASE_LOCAL_URL="..."
+   $env:SUPABASE_LOCAL_ANON_KEY="..."
+   $env:SUPABASE_LOCAL_SERVICE_ROLE_KEY="..."
+   ```
+4. Execute os testes:
+   ```powershell
+   npx vitest run packages/booking-core/src/services/supabase-auth-e2e.test.ts
+   ```
+5. Encerre os serviços após o uso:
+   ```powershell
+   supabase stop --no-backup
+   ```
