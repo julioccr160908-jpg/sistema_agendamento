@@ -153,18 +153,21 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
 
     // Registro semeado em bookings NÃO é visível para usuário comum
     const bookings = await client.from('bookings').select('id').eq('id', bookingId!);
-    expect(bookings.data ?? []).toEqual([]);
+    expect(bookings.error).toBeNull();
+    expect(bookings.data).toEqual([]);
 
     // Registro semeado em audit_log NÃO é visível para usuário comum
     const audit = await client.from('audit_log').select('id').eq('id', auditLogId!);
-    expect(audit.data ?? []).toEqual([]);
+    expect(audit.error).toBeNull();
+    expect(audit.data).toEqual([]);
 
     try {
       // Operação administrativa continua bloqueada com o token renovado.
       const insertService = await client
         .from('services')
-        .insert({ name: 'Hack', duration_min: 30, price_cents: 0 });
-      expect(insertService.error).toBeTruthy();
+        .insert({ name: 'E2E Service', duration_min: 30, price_cents: 5000, active: true });
+      expect(insertService.error).not.toBeNull();
+      expect(insertService.error?.code).toBe('42501');
     } finally {
       const signOut = await client.auth.signOut();
       expect(signOut.error).toBeNull();
@@ -182,7 +185,9 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
 
     const refreshed = await client.auth.refreshSession();
     expect(refreshed.error).toBeNull();
-    expect(refreshed.data.session?.access_token).toBeTruthy();
+    const refreshedToken = refreshed.data.session?.access_token;
+    expect(refreshedToken).toBeTruthy();
+    assertJwtClaims(refreshedToken!, adminId!, 'admin');
 
     // Admin CONSEGUE ver o registro semeado em bookings
     const bookings = await client.from('bookings').select('id').eq('id', bookingId!);
@@ -191,7 +196,8 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
 
     // audit_log continua bloqueado mesmo para admin (mesmo com registro semeado)
     const audit = await client.from('audit_log').select('id').eq('id', auditLogId!);
-    expect(audit.data ?? []).toEqual([]);
+    expect(audit.error).toBeNull();
+    expect(audit.data).toEqual([]);
 
     const signOut = await client.auth.signOut();
     expect(signOut.error).toBeNull();
