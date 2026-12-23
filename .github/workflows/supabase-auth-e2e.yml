@@ -1,0 +1,37 @@
+name: Supabase Auth E2E
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1' # Segunda-feira às 06:00 UTC
+
+jobs:
+  auth-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start Supabase local
+        run: supabase start --exclude studio,imgproxy,inbucket,logflare,vector,edge-runtime
+      - name: Export Supabase local env
+        run: |
+          STATUS="$(supabase status -o env)"
+          API_URL="$(echo "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')"
+          ANON_KEY="$(echo "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')"
+          SR_KEY="$(echo "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')"
+          echo "::add-mask::$SR_KEY"
+          echo "SUPABASE_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SR_KEY" >> "$GITHUB_ENV"
+      - name: Run Supabase Auth E2E tests
+        run: npx vitest run packages/booking-core/src/services/supabase-auth-e2e.test.ts
+      - name: Stop Supabase local
+        if: always()
+        run: supabase stop --no-backup
