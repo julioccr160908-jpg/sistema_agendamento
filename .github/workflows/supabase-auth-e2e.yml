@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - name: Start Supabase local
         run: supabase start --exclude studio,imgproxy,inbucket,logflare,vector,edge-runtime
       - name: Export Supabase local env

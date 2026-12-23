@@ -91,11 +91,43 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
   });
 
   afterAll(async () => {
-    if (bookingId) await adminApi.from('bookings').delete().eq('id', bookingId);
-    if (serviceId) await adminApi.from('services').delete().eq('id', serviceId);
-    if (userId) await adminApi.auth.admin.deleteUser(userId);
-    if (adminId) await adminApi.auth.admin.deleteUser(adminId);
+    const errors: string[] = [];
+    if (bookingId) {
+      const r = await adminApi.from('bookings').delete().eq('id', bookingId);
+      if (r.error) errors.push(`delete booking: ${r.error.message}`);
+    }
+    if (serviceId) {
+      const r = await adminApi.from('services').delete().eq('id', serviceId);
+      if (r.error) errors.push(`delete service: ${r.error.message}`);
+    }
+    if (userId) {
+      const r = await adminApi.auth.admin.deleteUser(userId);
+      if (r.error) errors.push(`delete user: ${r.error.message}`);
+    }
+    if (adminId) {
+      const r = await adminApi.auth.admin.deleteUser(adminId);
+      if (r.error) errors.push(`delete admin: ${r.error.message}`);
+    }
+    if (errors.length > 0) {
+      throw new Error(`[E2E_CLEANUP_ERRORS] ${errors.join('; ')}`);
+    }
   });
+
+  function assertJwtClaims(token: string, expectedSub: string, expectedAppRole: 'user' | 'admin') {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const claims = decodeJwtPayload(token);
+    expect(claims.sub).toBe(expectedSub);
+    expect(claims.role).toBe('authenticated');
+    expect((claims.app_metadata as Record<string, unknown>)?.role).toBe(expectedAppRole);
+    expect(claims.iss).toBe(`${url!.replace(/\/$/, '')}/auth/v1`);
+    expect(typeof claims.iat).toBe('number');
+    expect(Number.isFinite(claims.iat)).toBe(true);
+    expect(claims.iat as number).toBeLessThanOrEqual(nowSec + 60);
+    expect(typeof claims.exp).toBe('number');
+    expect(Number.isFinite(claims.exp)).toBe(true);
+    expect(claims.exp as number).toBeGreaterThan(nowSec);
+    return claims;
+  }
 
   it('usuário comum faz login, tem claims válidos, não consegue elevar papel e não vê dados privados', async () => {
     const client = createClient(url!, anonKey!, { auth: { persistSession: false } });
@@ -104,17 +136,20 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
     const token = data.session?.access_token;
     expect(token).toBeTruthy();
 
-    const claims = decodeJwtPayload(token!);
-    expect(claims.sub).toBe(userId);
-    expect(claims.role).toBe('authenticated');
-    expect((claims.app_metadata as Record<string, unknown>)?.role).toBe('user');
-    expect(typeof claims.iss).toBe('string');
-    expect(Number(claims.exp)).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    assertJwtClaims(token!, userId!, 'user');
 
     // Tentativa de elevação via user_metadata não altera app_metadata
     const upd = await client.auth.updateUser({ data: { role: 'admin' } });
     expect(upd.error).toBeNull();
+    expect(upd.data.user?.user_metadata?.role).toBe('admin');
     expect(upd.data.user?.app_metadata?.role).toBe('user');
+
+    // Refresh do token após updateUser: claims devem continuar sem privilégio admin
+    const refreshed = await client.auth.refreshSession();
+    expect(refreshed.error).toBeNull();
+    const refreshedToken = refreshed.data.session?.access_token;
+    expect(refreshedToken).toBeTruthy();
+    assertJwtClaims(refreshedToken!, userId!, 'user');
 
     // Registro semeado em bookings NÃO é visível para usuário comum
     const bookings = await client.from('bookings').select('id').eq('id', bookingId!);
@@ -124,12 +159,16 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
     const audit = await client.from('audit_log').select('id').eq('id', auditLogId!);
     expect(audit.data ?? []).toEqual([]);
 
-    const insertService = await client
-      .from('services')
-      .insert({ name: 'Hack', duration_min: 30, price_cents: 0 });
-    expect(insertService.error).toBeTruthy();
-
-    await client.auth.signOut();
+    try {
+      // Operação administrativa continua bloqueada com o token renovado.
+      const insertService = await client
+        .from('services')
+        .insert({ name: 'Hack', duration_min: 30, price_cents: 0 });
+      expect(insertService.error).toBeTruthy();
+    } finally {
+      const signOut = await client.auth.signOut();
+      expect(signOut.error).toBeNull();
+    }
   });
 
   it('administrador faz login, tem app_metadata.role=admin, vê booking semeado e não vê audit_log', async () => {
@@ -139,12 +178,7 @@ describeE2E('Supabase Auth (GoTrue) E2E + RLS', () => {
     const token = data.session?.access_token;
     expect(token).toBeTruthy();
 
-    const claims = decodeJwtPayload(token!);
-    expect(claims.sub).toBe(adminId);
-    expect(claims.role).toBe('authenticated');
-    expect((claims.app_metadata as Record<string, unknown>)?.role).toBe('admin');
-    expect(typeof claims.iss).toBe('string');
-    expect(Number(claims.exp)).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    assertJwtClaims(token!, adminId!, 'admin');
 
     const refreshed = await client.auth.refreshSession();
     expect(refreshed.error).toBeNull();
