@@ -4,6 +4,33 @@
  */
 import { z } from 'zod';
 
+/** Hexadecimal normalizado em minúsculas e sempre expandido para #RRGGBB. */
+export const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Cor deve estar no formato hexadecimal #RGB ou #RRGGBB')
+  .transform((color) => {
+    const hex = color.toLowerCase();
+    return hex.length === 4
+      ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex;
+  });
+
+export const themeModeSchema = z.enum(['light', 'dark']);
+
+/** Contrato completo de tema: todos os campos podem faltar em instalações antigas. */
+export const themeSettingsSchema = z.object({
+  primaryColor: hexColorSchema.nullable().optional(),
+  secondaryColor: hexColorSchema.nullable().optional(),
+  accentColor: hexColorSchema.nullable().optional(),
+  backgroundColor: hexColorSchema.nullable().optional(),
+  foregroundColor: hexColorSchema.nullable().optional(),
+  surfaceColor: hexColorSchema.nullable().optional(),
+  themeMode: themeModeSchema.nullable().optional(),
+});
+
+export type ThemeSettingsInput = z.infer<typeof themeSettingsSchema>;
+
 /** Telefone brasileiro: 10–11 dígitos após limpeza. */
 export const phoneSchema = z
   .string()
@@ -176,10 +203,14 @@ export const siteSettingsSchema = z.object({
   contactEmail: z.string().trim().email().max(160).nullable().optional(),
   address: z.string().trim().max(500).nullable().optional(),
   mapsUrl: z.string().trim().url().max(500).nullable().optional().or(z.literal('')),
-  primaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
-  secondaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  primaryColor: themeSettingsSchema.shape.primaryColor,
+  secondaryColor: themeSettingsSchema.shape.secondaryColor,
+  accentColor: themeSettingsSchema.shape.accentColor,
+  backgroundColor: themeSettingsSchema.shape.backgroundColor,
+  foregroundColor: themeSettingsSchema.shape.foregroundColor,
+  surfaceColor: themeSettingsSchema.shape.surfaceColor,
   logoUrl: z.string().max(1400000).refine((v) => v === '' || /^https:\/\//i.test(v) || /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(v), 'Logo deve ser PNG seguro ou URL HTTPS').nullable().optional(),
-  themeMode: z.enum(['light', 'dark']).optional(),
+  themeMode: themeModeSchema.optional(),
 });
 
 export const updateSiteSettingsSchema = siteSettingsSchema.partial();

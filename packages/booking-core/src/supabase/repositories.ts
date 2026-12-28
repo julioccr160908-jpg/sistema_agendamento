@@ -24,6 +24,62 @@ import {
   businessDayUtcBounds,
   utcToZonedDate,
 } from '../index';
+import { hexColorSchema, updateSiteSettingsSchema } from '../validation';
+
+const THEME_COLOR_FIELDS = [
+  'primaryColor', 'secondaryColor', 'accentColor', 'backgroundColor', 'foregroundColor', 'surfaceColor',
+] as const;
+
+// Preserve the legacy handling of other site settings when updating a theme.
+const themeUpdateSchema = updateSiteSettingsSchema.pick({
+  primaryColor: true,
+  secondaryColor: true,
+  accentColor: true,
+  backgroundColor: true,
+  foregroundColor: true,
+  surfaceColor: true,
+  themeMode: true,
+});
+
+const SETTINGS_SELECT_FULL =
+  'timezone, slot_granularity_min, min_lead_time_hours, max_advance_days, buffer_min, show_prices, company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, accent_color, background_color, foreground_color, surface_color, logo_url, theme_mode';
+const SETTINGS_SELECT_LEGACY_APPEARANCE =
+  'timezone, slot_granularity_min, min_lead_time_hours, max_advance_days, buffer_min, show_prices, company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, logo_url, theme_mode';
+const SETTINGS_SELECT_LEGACY_CORE =
+  'timezone, slot_granularity_min, min_lead_time_hours, max_advance_days, buffer_min, show_prices, company_name, contact_phone, contact_email, address';
+const SITE_SELECT_FULL =
+  'company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, accent_color, background_color, foreground_color, surface_color, logo_url, theme_mode';
+const SITE_SELECT_LEGACY_APPEARANCE =
+  'company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, logo_url, theme_mode';
+const SITE_SELECT_LEGACY_CORE = 'company_name, contact_phone, contact_email, address';
+
+function isMissingSettingsColumn(error: { message?: string; code?: string } | null): boolean {
+  return Boolean(
+    error &&
+      (/column .* does not exist/i.test(error.message ?? '') ||
+        /could not find the .+ column .+ schema cache/i.test(error.message ?? '') ||
+        error.code === 'PGRST204'),
+  );
+}
+
+function mapSiteSettings(data: any): SiteSettings {
+  return {
+    companyName: data.company_name ?? 'Minha Empresa',
+    contactPhone: data.contact_phone ?? null,
+    contactEmail: data.contact_email ?? null,
+    address: data.address ?? null,
+    mapsUrl: data.maps_url ?? null,
+    primaryColor: data.primary_color ?? null,
+    secondaryColor: data.secondary_color ?? null,
+    accentColor: data.accent_color ?? null,
+    backgroundColor: data.background_color ?? null,
+    foregroundColor: data.foreground_color ?? null,
+    surfaceColor: data.surface_color ?? null,
+    logoUrl: data.logo_url ?? null,
+    themeMode:
+      data.theme_mode === 'dark' ? 'dark' : data.theme_mode === 'light' ? 'light' : null,
+  };
+}
 
 // Tipos de entrada para mutações admin
 export interface CreateServiceInput {
@@ -358,22 +414,17 @@ export class SupabaseBookingRepo implements BookingCoreRepo, BookingRepository {
 
   /** Busca todas as configurações (BookingSettings + SiteSettings) para o painel. */
   async findAllSettings(): Promise<{ booking: BookingSettings; site: SiteSettings } | null> {
+    const read = (columns: string) =>
+      this.client.from('settings').select(columns).limit(1).maybeSingle();
+
     let data: any;
     let error: any;
-    ({ data, error } = await this.client
-      .from('settings')
-      .select('timezone, slot_granularity_min, min_lead_time_hours, max_advance_days, buffer_min, show_prices, company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, logo_url, theme_mode')
-      .limit(1)
-      .maybeSingle());
-    // Compatibilidade com instalações que ainda não aplicaram a migration 0004.
-    if (error && /column .* does not exist/i.test(error.message)) {
-      const legacy = await this.client
-        .from('settings')
-        .select('timezone, slot_granularity_min, min_lead_time_hours, max_advance_days, buffer_min, show_prices, company_name, contact_phone, contact_email, address')
-        .limit(1)
-        .maybeSingle();
-      data = legacy.data;
-      error = legacy.error;
+    ({ data, error } = await read(SETTINGS_SELECT_FULL));
+    if (isMissingSettingsColumn(error)) {
+      ({ data, error } = await read(SETTINGS_SELECT_LEGACY_APPEARANCE));
+      if (isMissingSettingsColumn(error)) {
+        ({ data, error } = await read(SETTINGS_SELECT_LEGACY_CORE));
+      }
     }
     if (error) throw error;
     if (!data) return null;
@@ -386,17 +437,7 @@ export class SupabaseBookingRepo implements BookingCoreRepo, BookingRepository {
         bufferMin: data.buffer_min,
         showPrices: data.show_prices,
       },
-      site: {
-        companyName: data.company_name ?? 'Minha Empresa',
-        contactPhone: data.contact_phone ?? null,
-        contactEmail: data.contact_email ?? null,
-        address: data.address ?? null,
-        mapsUrl: (data as { maps_url?: string | null }).maps_url ?? null,
-        primaryColor: (data as { primary_color?: string | null }).primary_color ?? null,
-        secondaryColor: (data as { secondary_color?: string | null }).secondary_color ?? null,
-        logoUrl: (data as { logo_url?: string | null }).logo_url ?? null,
-        themeMode: (data as { theme_mode?: 'light' | 'dark' }).theme_mode === 'dark' ? 'dark' : 'light',
-      },
+      site: mapSiteSettings(data),
     };
   }
 
@@ -1086,35 +1127,67 @@ export class SupabaseBookingRepo implements BookingCoreRepo, BookingRepository {
   }
 
   async updateSiteSettings(input: UpdateSiteSettingsInput): Promise<SiteSettings> {
+    const theme = themeUpdateSchema.parse(input);
     const updates: Record<string, unknown> = {};
     if (input.companyName !== undefined) updates.company_name = input.companyName;
     if (input.contactPhone !== undefined) updates.contact_phone = input.contactPhone;
     if (input.contactEmail !== undefined) updates.contact_email = input.contactEmail;
     if (input.address !== undefined) updates.address = input.address;
     if (input.mapsUrl !== undefined) updates.maps_url = input.mapsUrl || null;
-    if (input.primaryColor !== undefined) updates.primary_color = input.primaryColor;
-    if (input.secondaryColor !== undefined) updates.secondary_color = input.secondaryColor;
+    if (theme.primaryColor !== undefined) updates.primary_color = theme.primaryColor;
+    if (theme.secondaryColor !== undefined) updates.secondary_color = theme.secondaryColor;
+    if (theme.accentColor !== undefined) updates.accent_color = theme.accentColor;
+    if (theme.backgroundColor !== undefined) updates.background_color = theme.backgroundColor;
+    if (theme.foregroundColor !== undefined) updates.foreground_color = theme.foregroundColor;
+    if (theme.surfaceColor !== undefined) updates.surface_color = theme.surfaceColor;
     if (input.logoUrl !== undefined) updates.logo_url = input.logoUrl || null;
-    if (input.themeMode !== undefined) updates.theme_mode = input.themeMode;
+    if (theme.themeMode !== undefined) updates.theme_mode = theme.themeMode;
 
-    const { data, error } = await this.client
-      .from('settings')
-      .update(updates)
-      .eq('id', 1)
-      .select('company_name, contact_phone, contact_email, address, maps_url, primary_color, secondary_color, logo_url, theme_mode')
-      .single();
+    if (Object.keys(updates).length === 0) {
+      const current = await this.findAllSettings();
+      if (!current) throw new Error('Configurações do site não encontradas');
+      return current.site;
+    }
+
+    const readBack = async (columns: string) =>
+      this.client.from('settings').update(updates).eq('id', 1).select(columns).maybeSingle();
+    let { data, error } = await readBack(SITE_SELECT_FULL);
+    const requestsNewThemeField =
+      theme.accentColor !== undefined ||
+      theme.backgroundColor !== undefined ||
+      theme.foregroundColor !== undefined ||
+      theme.surfaceColor !== undefined;
+
+    // PostgREST rejeita a representação antes de confirmar a transação quando
+    // a instalação ainda não tem 0008. Repetir o mesmo PATCH idempotente com
+    // projeção legada mantém a leitura e gravação atômicas, sem corrida entre
+    // uma atualização concorrente e uma consulta posterior.
+    if (isMissingSettingsColumn(error) && !requestsNewThemeField) {
+      ({ data, error } = await readBack(SITE_SELECT_LEGACY_APPEARANCE));
+      if (isMissingSettingsColumn(error)) {
+        ({ data, error } = await readBack(SITE_SELECT_LEGACY_CORE));
+      }
+    }
     if (error) throw error;
-    return {
-      companyName: data.company_name,
-      contactPhone: data.contact_phone,
-      contactEmail: data.contact_email,
-      address: data.address,
-      mapsUrl: data.maps_url ?? null,
-      primaryColor: data.primary_color ?? null,
-      secondaryColor: data.secondary_color ?? null,
-      logoUrl: data.logo_url ?? null,
-      themeMode: data.theme_mode === 'dark' ? 'dark' : 'light',
-    };
+    if (!data) throw new Error('Linha de configurações id=1 não encontrada');
+
+    const actual = mapSiteSettings(data);
+    for (const key of THEME_COLOR_FIELDS) {
+      const requested = theme[key];
+      if (requested === undefined) continue;
+      const stored = actual[key];
+      const normalized = hexColorSchema.safeParse(stored);
+      const matches = requested === null
+        ? stored === null
+        : normalized.success && normalized.data === requested;
+      if (!matches) {
+        throw new Error(`A configuração "${key}" não foi persistida. Verifique se as migrations necessárias foram aplicadas.`);
+      }
+    }
+    if (theme.themeMode !== undefined && actual.themeMode !== theme.themeMode) {
+      throw new Error('A configuração "themeMode" não foi persistida. Verifique se as migrations necessárias foram aplicadas.');
+    }
+    return actual;
   }
 
   // ========== Implementações Admin - Agendamentos ==========
