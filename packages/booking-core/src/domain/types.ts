@@ -143,18 +143,33 @@ export interface BookingSettings {
   showPrices: boolean;
 }
 
+/** Contrato lógico compartilhado das cores do tema. Campos novos são opcionais para schemas antigos. */
+export type ThemeMode = 'light' | 'dark';
+
+export interface ThemeSettings {
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  accentColor?: string | null;
+  backgroundColor?: string | null;
+  foregroundColor?: string | null;
+  surfaceColor?: string | null;
+  themeMode?: ThemeMode | null;
+}
+
+/** Versão completa e normalizada do contrato de tema para renderização. */
+export type ResolvedThemeSettings = {
+  [K in keyof ThemeSettings]-?: NonNullable<ThemeSettings[K]>;
+};
+
 /** Configurações de identidade/contato da instalação (singleton). */
-export interface SiteSettings {
+export interface SiteSettings extends ThemeSettings {
   [key: string]: any;
   companyName: string;
   contactPhone: string | null;
   contactEmail: string | null;
   address: string | null;
   mapsUrl?: string | null;
-  primaryColor?: string | null;
-  secondaryColor?: string | null;
   logoUrl?: string | null;
-  themeMode?: 'light' | 'dark';
 }
 
 /** Agendamento com detalhes expandidos (para painel admin). */
