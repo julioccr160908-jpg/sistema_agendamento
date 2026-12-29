@@ -48,6 +48,13 @@ Baseie-se em `apps/studio-sandbox/.env.example`.
 ### Opcional
 - `ADMIN_EMAILS` — lista separada por vírgulas de e-mails autorizados no servidor como fallback. O padrão recomendado é utilizar `app_metadata.role = 'admin'`.
 
+### Verificação antes do build/deploy
+Execute o script abaixo para validar a presença das variáveis obrigatórias do Supabase sem expor seus valores:
+
+```bash
+node scripts/provision-check.mjs
+```
+
 ---
 
 ## 4. Build e deploy
