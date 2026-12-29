@@ -210,7 +210,7 @@ export interface BookingCoreRepo {
   listAllBookings(filters?: { status?: string }): Promise<BookingWithDetails[]>;
   /** Confirma um agendamento (pending -> confirmed). */
   confirmBooking(id: string): Promise<void>;
-  /** Cancela um agendamento (qualquer status -> cancelled). */
+  /** Cancela um agendamento (pending ou confirmed -> cancelled). */
   cancelBooking(id: string): Promise<void>;
 }
 
