@@ -1175,19 +1175,29 @@ export class SupabaseBookingRepo implements BookingCoreRepo, BookingRepository {
   }
 
   async confirmBooking(id: string): Promise<void> {
-    const { error } = await this.client
+    const { data, error } = await this.client
       .from('bookings')
       .update({ status: 'confirmed' })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('status', 'pending')
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('Agendamento não encontrado ou não está pendente para confirmação.');
+    }
   }
 
   async cancelBooking(id: string): Promise<void> {
-    const { error } = await this.client
+    const { data, error } = await this.client
       .from('bookings')
       .update({ status: 'cancelled' })
-      .eq('id', id);
+      .eq('id', id)
+      .in('status', ['pending', 'confirmed'])
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('Agendamento não encontrado ou não pode ser cancelado neste estado.');
+    }
   }
 
   async recordAuditLog(entry: {
