@@ -1,6 +1,9 @@
 name: Supabase Admin Booking E2E
 
 on:
+  push:
+    branches:
+      - quality/supabase-admin-booking-e2e
   workflow_dispatch:
 
 jobs:
