@@ -11,6 +11,7 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { z } from 'zod';
 import {
   InMemoryRateLimiter,
   SupabaseBookingRepo,
@@ -51,11 +52,14 @@ export async function getPublicTheme(): Promise<ActionResult<PublicTheme>> {
   }
 }
 
+const serviceIdSchema = z.string().uuid('Serviço inválido.');
+
 export async function getProfessionalsForService(serviceId: string): Promise<ActionResult<Professional[]>> {
-  if (!serviceId) return { ok: false, error: 'Serviço inválido.', code: 'BAD_REQUEST' };
+  const parsed = serviceIdSchema.safeParse(serviceId);
+  if (!parsed.success) return { ok: false, error: 'Serviço inválido.', code: 'BAD_REQUEST' };
   try {
     const repo = new SupabaseBookingRepo(getAdminClient());
-    return { ok: true, data: await repo.listActiveProfessionalsForService(serviceId) };
+    return { ok: true, data: await repo.listActiveProfessionalsForService(parsed.data) };
   } catch {
     return { ok: false, error: 'Não foi possível carregar os profissionais.', code: 'CATALOG_ERROR' };
   }
