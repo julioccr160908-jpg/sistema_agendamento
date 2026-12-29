@@ -1,16 +1,91 @@
 # Instalação de Novo Cliente (`INSTALLATION.md`)
 
-## Passo a Passo
+Cada cliente possui uma instalação independente: projeto Supabase próprio, banco de dados dedicado, credenciais exclusivas e administradores próprios.
 
-1. **Criar projeto Supabase** dedicado ao cliente e desativar *public signups* em Authentication → Providers.
-2. **Aplicar migrations** em ordem (`0001` até `0007`) via `supabase db push` ou SQL Editor:
-   - `0001_initial_schema.sql`
-   - `0002_booking_overlap_any_professional.sql`
-   - `0003_audit_and_lgpd.sql`
-   - `0004_site_appearance_and_maps.sql`
-   - `0005_theme_mode.sql`
-   - `0006_site_assets.sql`
-   - `0007_rls_admin_role.sql`
-3. **Criar primeiro administrador** no Supabase Auth com `app_metadata: { "role": "admin" }`.
-4. **Configurar `.env.local`** a partir de `.env.example` e validar com `node scripts/provision-check.mjs`.
-5. **Personalizar identidade visual** em `/painel/configuracoes` → **Identidade Visual**.
+---
+
+## 1. Criar projeto Supabase e aplicar migrations
+
+1. Crie um novo projeto Supabase exclusivo para o cliente.
+2. Aplique as migrations presentes na branch `main`, exatamente nesta ordem, via `supabase db push` ou SQL Editor:
+   - `supabase/migrations/0001_initial_schema.sql`
+   - `supabase/migrations/0002_booking_overlap_any_professional.sql`
+   - `supabase/migrations/0003_audit_and_lgpd.sql`
+   - `supabase/migrations/0004_site_appearance_and_maps.sql`
+   - `supabase/migrations/0005_theme_mode.sql`
+   - `supabase/migrations/0006_site_assets.sql`
+   - `supabase/migrations/0007_rls_admin_role.sql`
+   - `supabase/migrations/0009_professionals_public_read.sql`
+
+> **Nota:** `0008_custom_theme_settings.sql` ainda não foi incorporada à `main` (aguarda PR #6) e não deve ser executada como parte desta sequência até que seja mesclada.
+
+---
+
+## 2. Configurar Supabase Auth e primeiro administrador
+
+No Supabase Dashboard do projeto do cliente:
+
+1. **Desative cadastros públicos (*public signups*):** em *Authentication → Providers → Email* (e nas configurações de *Sign In / Providers*).
+2. **Configure *Site URL*:** em *Authentication → URL Configuration*, defina o domínio de produção da instalação do cliente.
+3. **Configure *Redirect URLs*:** adicione as URLs de retorno permitidas da instalação do cliente (por exemplo, `https://seu-dominio.com/**`).
+4. **Crie o primeiro administrador:** em *Authentication → Users*, crie o usuário do administrador e defina `app_metadata` com:
+   ```json
+   { "role": "admin" }
+   ```
+   O sistema valida `app_metadata.role === 'admin'` tanto no servidor (`requireAdminUser()`) quanto nas políticas RLS (`public.is_admin()`).
+
+---
+
+## 3. Variáveis de ambiente
+
+Baseie-se em `apps/studio-sandbox/.env.example`.
+
+### Obrigatórias
+- `NEXT_PUBLIC_SUPABASE_URL` — URL do projeto Supabase do cliente.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — chave anônima pública do projeto Supabase do cliente.
+- `SUPABASE_SERVICE_ROLE_KEY` — chave privilegiada **exclusiva do servidor** (nunca use prefixo `NEXT_PUBLIC_` e nunca exponha ao navegador).
+
+### Opcional
+- `ADMIN_EMAILS` — lista separada por vírgulas de e-mails autorizados no servidor como fallback. O padrão recomendado é utilizar `app_metadata.role = 'admin'`.
+
+### Verificação antes do build/deploy
+Execute o script abaixo para validar a presença das variáveis obrigatórias do Supabase sem expor seus valores:
+
+```bash
+node scripts/provision-check.mjs
+```
+
+---
+
+## 4. Build e deploy
+
+Requisitos:
+- Node.js `>= 22.0.0` (conforme `package.json`).
+- Variáveis de ambiente configuradas no provedor de hospedagem (ou em `apps/studio-sandbox/.env.local` para uso local).
+
+Comandos reais disponíveis no repositório:
+
+```bash
+npm ci
+npm run typecheck
+npm run build -w @agendamento/studio-sandbox
+```
+
+Para desenvolvimento local:
+
+```bash
+npm run dev
+```
+
+---
+
+## 5. Checklist pós-instalação
+
+- [ ] Verificar `/api/health` (deve retornar HTTP `200` com `status: "ok"`).
+- [ ] Fazer login em `/painel` com o primeiro usuário administrador.
+- [ ] Cadastrar as configurações da empresa em `/painel/configuracoes`.
+- [ ] Criar ao menos um serviço em `/painel/servicos`.
+- [ ] Criar ao menos um profissional em `/painel/profissionais` e vinculá-lo ao serviço.
+- [ ] Configurar os horários comerciais em `/painel/disponibilidade`.
+- [ ] Acessar `/agendar` e confirmar que serviços, profissionais e horários aparecem corretamente.
+- [ ] Realizar um agendamento de teste, confirmar e/ou cancelar em `/painel/agendamentos`.
