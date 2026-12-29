@@ -1,0 +1,48 @@
+name: Supabase SEC-01 E2E
+
+on:
+  push:
+    branches:
+      - fix/sec-4-9-1
+  workflow_dispatch:
+
+jobs:
+  sec01-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Initialize and start local Supabase
+        run: |
+          if [ ! -f supabase/config.toml ]; then
+            supabase init > /dev/null
+          fi
+          supabase start --exclude studio,imgproxy,mailpit,logflare,vector,edge-runtime > /dev/null
+      - name: Export local test environment
+        run: |
+          STATUS="$(supabase status -o env)"
+          API_URL="$(echo "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')"
+          ANON_KEY="$(echo "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')"
+          SR_KEY="$(echo "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')"
+          if [ -z "$API_URL" ] || [ -z "$ANON_KEY" ] || [ -z "$SR_KEY" ]; then
+            echo 'Local Supabase environment is incomplete.' >&2
+            exit 1
+          fi
+          echo "::add-mask::$ANON_KEY"
+          echo "::add-mask::$SR_KEY"
+          echo "SUPABASE_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SR_KEY" >> "$GITHUB_ENV"
+          echo 'SUPABASE_SEC01_E2E=1' >> "$GITHUB_ENV"
+      - name: Run SEC-01 professionals E2E
+        run: npx vitest run packages/booking-core/src/services/supabase-professionals-security-e2e.test.ts
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup

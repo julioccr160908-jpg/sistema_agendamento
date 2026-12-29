@@ -107,6 +107,6 @@ export async function GET() {
     });
   } catch (e) {
     console.error('Dashboard API error:', e);
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'Erro interno' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: 'Erro interno' }, { status: 500 });
   }
 }

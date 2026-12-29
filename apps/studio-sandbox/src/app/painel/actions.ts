@@ -77,6 +77,8 @@ async function recordAuditSafely(
   }
 }
 
+const uuidSchema = z.string().uuid('ID inválido');
+
 /** Helper para validar input com schema Zod. */
 function validateInput<T>(schema: import('zod').ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
@@ -117,8 +119,8 @@ export async function getProfessionalsPageDataAction(): Promise<ActionResult<{ p
 
 export async function createServiceAction(input: CreateServiceInput): Promise<ActionResult<Service>> {
   try {
-    validateInput(createServiceSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(createServiceSchema, input);
     const data = await repo.createService(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'create', entity: 'service', entityId: data.id });
     return { ok: true, data };
@@ -129,10 +131,11 @@ export async function createServiceAction(input: CreateServiceInput): Promise<Ac
 
 export async function updateServiceAction(id: string, input: UpdateServiceInput): Promise<ActionResult<Service>> {
   try {
-    validateInput(updateServiceSchema, input);
     const { user, repo } = await getAuthorizedContext();
-    const data = await repo.updateService(id, input);
-    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'service', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    validateInput(updateServiceSchema, input);
+    const data = await repo.updateService(validId, input);
+    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'service', entityId: validId });
     return { ok: true, data };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao atualizar serviço', code: 'VALIDATION' };
@@ -142,8 +145,9 @@ export async function updateServiceAction(id: string, input: UpdateServiceInput)
 export async function deleteServiceAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.deleteService(id);
-    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'service', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    await repo.deleteService(validId);
+    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'service', entityId: validId });
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao remover serviço' };
@@ -166,8 +170,8 @@ export async function listAllProfessionalsAction(): Promise<ActionResult<Profess
 
 export async function createProfessionalAction(input: CreateProfessionalInput): Promise<ActionResult<Professional>> {
   try {
-    validateInput(createProfessionalSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(createProfessionalSchema, input);
     const data = await repo.createProfessional(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'create', entity: 'professional', entityId: data.id });
     return { ok: true, data };
@@ -178,10 +182,11 @@ export async function createProfessionalAction(input: CreateProfessionalInput): 
 
 export async function updateProfessionalAction(id: string, input: UpdateProfessionalInput): Promise<ActionResult<Professional>> {
   try {
-    validateInput(updateProfessionalSchema, input);
     const { user, repo } = await getAuthorizedContext();
-    const data = await repo.updateProfessional(id, input);
-    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'professional', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    validateInput(updateProfessionalSchema, input);
+    const data = await repo.updateProfessional(validId, input);
+    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'professional', entityId: validId });
     return { ok: true, data };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao atualizar profissional', code: 'VALIDATION' };
@@ -191,8 +196,9 @@ export async function updateProfessionalAction(id: string, input: UpdateProfessi
 export async function deleteProfessionalAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.deleteProfessional(id);
-    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'professional', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    await repo.deleteProfessional(validId);
+    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'professional', entityId: validId });
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao remover profissional' };
@@ -243,8 +249,8 @@ export async function getAvailabilityPageDataAction(): Promise<ActionResult<{ bu
 
 export async function createBusinessHourAction(input: CreateBusinessHourInput): Promise<ActionResult<BusinessHour>> {
   try {
-    validateInput(createBusinessHourSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(createBusinessHourSchema, input);
     const existing = await repo.listBusinessHours(input.professionalId);
     if (existing.some((hour) => overlapsBusinessHour(input, hour))) throw new Error('Este período se sobrepõe a outro horário do mesmo dia.');
     const data = await repo.createBusinessHour(input);
@@ -257,16 +263,17 @@ export async function createBusinessHourAction(input: CreateBusinessHourInput): 
 
 export async function updateBusinessHourAction(id: string, input: UpdateBusinessHourInput): Promise<ActionResult<BusinessHour>> {
   try {
-    validateInput(updateBusinessHourSchema, input);
     const { user, repo } = await getAuthorizedContext();
-    const current = (await repo.listBusinessHours()).find((hour) => hour.id === id);
+    const validId = validateInput(uuidSchema, id);
+    validateInput(updateBusinessHourSchema, input);
+    const current = (await repo.listBusinessHours()).find((hour) => hour.id === validId);
     if (current) {
       const candidate = { ...current, ...input };
       const existing = await repo.listBusinessHours(candidate.professionalId);
-      if (existing.some((hour) => hour.id !== id && overlapsBusinessHour(candidate, hour))) throw new Error('Este período se sobrepõe a outro horário do mesmo dia.');
+      if (existing.some((hour) => hour.id !== validId && overlapsBusinessHour(candidate, hour))) throw new Error('Este período se sobrepõe a outro horário do mesmo dia.');
     }
-    const data = await repo.updateBusinessHour(id, input);
-    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'business_hour', entityId: id });
+    const data = await repo.updateBusinessHour(validId, input);
+    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'business_hour', entityId: validId });
     return { ok: true, data };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao atualizar horário', code: 'VALIDATION' };
@@ -276,8 +283,9 @@ export async function updateBusinessHourAction(id: string, input: UpdateBusiness
 export async function deleteBusinessHourAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.deleteBusinessHour(id);
-    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'business_hour', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    await repo.deleteBusinessHour(validId);
+    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'business_hour', entityId: validId });
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao remover horário' };
@@ -304,8 +312,8 @@ export async function listAllTimeOffsAction(): Promise<ActionResult<TimeOff[]>> 
 
 export async function createTimeOffAction(input: CreateTimeOffInput): Promise<ActionResult<TimeOff>> {
   try {
-    validateInput(createTimeOffSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(createTimeOffSchema, input);
     const data = await repo.createTimeOff(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'create', entity: 'time_off', entityId: data.id });
     return { ok: true, data };
@@ -316,10 +324,11 @@ export async function createTimeOffAction(input: CreateTimeOffInput): Promise<Ac
 
 export async function updateTimeOffAction(id: string, input: UpdateTimeOffInput): Promise<ActionResult<TimeOff>> {
   try {
-    validateInput(updateTimeOffSchema, input);
     const { user, repo } = await getAuthorizedContext();
-    const data = await repo.updateTimeOff(id, input);
-    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'time_off', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    validateInput(updateTimeOffSchema, input);
+    const data = await repo.updateTimeOff(validId, input);
+    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'time_off', entityId: validId });
     return { ok: true, data };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao atualizar folga', code: 'VALIDATION' };
@@ -329,8 +338,9 @@ export async function updateTimeOffAction(id: string, input: UpdateTimeOffInput)
 export async function deleteTimeOffAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.deleteTimeOff(id);
-    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'time_off', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    await repo.deleteTimeOff(validId);
+    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'time_off', entityId: validId });
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao remover folga' };
@@ -357,8 +367,8 @@ export async function listAllHolidaysAction(): Promise<ActionResult<Holiday[]>> 
 
 export async function createHolidayAction(input: CreateHolidayInput): Promise<ActionResult<Holiday>> {
   try {
-    validateInput(createHolidaySchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(createHolidaySchema, input);
     const data = await repo.createHoliday(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'create', entity: 'holiday', entityId: data.id });
     return { ok: true, data };
@@ -369,10 +379,11 @@ export async function createHolidayAction(input: CreateHolidayInput): Promise<Ac
 
 export async function updateHolidayAction(id: string, input: UpdateHolidayInput): Promise<ActionResult<Holiday>> {
   try {
-    validateInput(updateHolidaySchema, input);
     const { user, repo } = await getAuthorizedContext();
-    const data = await repo.updateHoliday(id, input);
-    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'holiday', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    validateInput(updateHolidaySchema, input);
+    const data = await repo.updateHoliday(validId, input);
+    await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'holiday', entityId: validId });
     return { ok: true, data };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao atualizar feriado', code: 'VALIDATION' };
@@ -382,8 +393,9 @@ export async function updateHolidayAction(id: string, input: UpdateHolidayInput)
 export async function deleteHolidayAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.deleteHoliday(id);
-    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'holiday', entityId: id });
+    const validId = validateInput(uuidSchema, id);
+    await repo.deleteHoliday(validId);
+    await recordAuditSafely(repo, { actor: user.id, action: 'delete', entity: 'holiday', entityId: validId });
     return { ok: true, data: undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Erro ao remover feriado' };
@@ -409,8 +421,8 @@ export async function getSettingsAction(): Promise<ActionResult<{ booking: Booki
 
 export async function updateSettingsAction(input: UpdateSettingsInput): Promise<ActionResult<BookingSettings>> {
   try {
-    validateInput(updateSettingsSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(updateSettingsSchema, input);
     const data = await repo.updateSettings(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'settings' });
     return { ok: true, data };
@@ -421,8 +433,8 @@ export async function updateSettingsAction(input: UpdateSettingsInput): Promise<
 
 export async function updateSiteSettingsAction(input: UpdateSiteSettingsInput): Promise<ActionResult<SiteSettings>> {
   try {
-    validateInput(updateSiteSettingsSchema, input);
     const { user, repo } = await getAuthorizedContext();
+    validateInput(updateSiteSettingsSchema, input);
     const data = await repo.updateSiteSettings(input);
     await recordAuditSafely(repo, { actor: user.id, action: 'update', entity: 'site_settings' });
     return { ok: true, data };
@@ -448,12 +460,13 @@ export async function listAllBookingsAction(filters?: { status?: string }): Prom
 export async function confirmBookingAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.confirmBooking(id);
+    const validId = validateInput(uuidSchema, id);
+    await repo.confirmBooking(validId);
     await recordAuditSafely(repo, {
       actor: user.id,
       action: 'confirm',
       entity: 'booking',
-      entityId: id,
+      entityId: validId,
     });
     return { ok: true, data: undefined };
   } catch (e) {
@@ -464,12 +477,13 @@ export async function confirmBookingAction(id: string): Promise<ActionResult<voi
 export async function cancelBookingAction(id: string): Promise<ActionResult<void>> {
   try {
     const { user, repo } = await getAuthorizedContext();
-    await repo.cancelBooking(id);
+    const validId = validateInput(uuidSchema, id);
+    await repo.cancelBooking(validId);
     await recordAuditSafely(repo, {
       actor: user.id,
       action: 'cancel',
       entity: 'booking',
-      entityId: id,
+      entityId: validId,
     });
     return { ok: true, data: undefined };
   } catch (e) {
@@ -485,8 +499,8 @@ const lgpdEmailSchema = z.string().trim().email('E-mail inválido').max(200);
 
 export async function exportCustomerDataAction(email: string) {
   try {
-    const validEmail = validateInput(lgpdEmailSchema, email);
     const { user, repo } = await getAuthorizedContext();
+    const validEmail = validateInput(lgpdEmailSchema, email);
     const records = await repo.exportCustomerDataByEmail(validEmail);
     await recordAuditSafely(repo, {
       actor: user.id,
@@ -502,8 +516,8 @@ export async function exportCustomerDataAction(email: string) {
 
 export async function anonymizeCustomerDataAction(email: string): Promise<ActionResult<{ anonymizedCount: number }>> {
   try {
-    const validEmail = validateInput(lgpdEmailSchema, email);
     const { user, repo } = await getAuthorizedContext();
+    const validEmail = validateInput(lgpdEmailSchema, email);
     const result = await repo.anonymizeCustomerDataByEmail(validEmail);
     await recordAuditSafely(repo, {
       actor: user.id,
