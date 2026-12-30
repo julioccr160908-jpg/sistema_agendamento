@@ -91,16 +91,20 @@ describeE2E('Painel administrativo — transições de status via Supabase local
 
   it('confirma agendamento pending e persiste status confirmed', async () => {
     const id = await seedBooking(11, 'pending');
+    const before = await adminClient().from('bookings').select('updated_at').eq('id', id).single();
     await repo().confirmBooking(id);
-    const { data } = await adminClient().from('bookings').select('status').eq('id', id).single();
+    const { data } = await adminClient().from('bookings').select('status, updated_at').eq('id', id).single();
     expect(data?.status).toBe('confirmed');
+    expect(new Date(data!.updated_at).getTime()).toBeGreaterThan(new Date(before.data!.updated_at).getTime());
   });
 
   it('cancela agendamento pending e persiste status cancelled', async () => {
     const id = await seedBooking(12, 'pending');
+    const before = await adminClient().from('bookings').select('updated_at').eq('id', id).single();
     await repo().cancelBooking(id);
-    const { data } = await adminClient().from('bookings').select('status').eq('id', id).single();
+    const { data } = await adminClient().from('bookings').select('status, updated_at').eq('id', id).single();
     expect(data?.status).toBe('cancelled');
+    expect(new Date(data!.updated_at).getTime()).toBeGreaterThan(new Date(before.data!.updated_at).getTime());
   });
 
   it('cancela agendamento confirmed e persiste status cancelled', async () => {
