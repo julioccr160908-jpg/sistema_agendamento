@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - quality/supabase-admin-booking-e2e
+      - fix/bookings-updated-at
   workflow_dispatch:
 
 jobs:
