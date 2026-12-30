@@ -30,10 +30,17 @@ No Supabase Dashboard do projeto do cliente:
 1. **Desative cadastros públicos (*public signups*):** em *Authentication → Providers → Email* (e nas configurações de *Sign In / Providers*).
 2. **Configure *Site URL*:** em *Authentication → URL Configuration*, defina o domínio de produção da instalação do cliente.
 3. **Configure *Redirect URLs*:** adicione as URLs de retorno permitidas da instalação do cliente (por exemplo, `https://seu-dominio.com/**`).
-4. **Crie o primeiro administrador:** em *Authentication → Users*, crie o usuário do administrador e defina `app_metadata` com:
-   ```json
-   { "role": "admin" }
-   ```
+4. **Crie o primeiro administrador:**
+   - **Opção manual (Dashboard):** em *Authentication → Users*, crie o usuário do administrador e defina `app_metadata` com:
+     ```json
+     { "role": "admin" }
+     ```
+   - **Opção por script (Windows/Node >= 22):**
+     ```powershell
+     node --env-file=apps/studio-sandbox/.env.local scripts/create-admin.mjs
+     ```
+     O script exibe o `project_ref` de destino, exige confirmação digitada (ou `CONFIRM_PROJECT_REF=<project_ref>`), lê a senha de forma **mascarada** (exibindo apenas `*`) em terminal interativo ou via variável temporária `ADMIN_PASSWORD` em modo não interativo (remova a variável após o uso), **nunca** aceita senha ou `SUPABASE_SERVICE_ROLE_KEY` por argumento CLI e **não promove** e-mails já cadastrados (se o e-mail já existir, verifique manualmente no Supabase Dashboard).
+
    O sistema valida `app_metadata.role === 'admin'` tanto no servidor (`requireAdminUser()`) quanto nas políticas RLS (`public.is_admin()`).
 
 ---
