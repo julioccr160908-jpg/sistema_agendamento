@@ -2,6 +2,9 @@ name: Synthetic backup and restore
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/backup-restore-synthetic
 
 jobs:
   backup-restore:
