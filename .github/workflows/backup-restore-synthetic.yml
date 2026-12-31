@@ -1,0 +1,46 @@
+name: Synthetic backup and restore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  backup-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: bash -n tests/backup-synthetic/run.sh
+      - name: Run PostgreSQL 17 round trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id=""
+          cleanup() {
+            if [[ -n "$container_id" ]]; then
+              docker stop "$container_id" >/dev/null
+              echo "Container temporario encerrado."
+            fi
+          }
+          trap cleanup EXIT
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          container_id="$(docker run --detach --rm --network none \
+            --tmpfs /var/lib/postgresql/data \
+            --env POSTGRES_PASSWORD \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tests/backup-synthetic,target=/test,readonly" \
+            postgres:17)"
+          unset POSTGRES_PASSWORD
+          ready=false
+          for attempt in {1..60}; do
+            if docker exec --user postgres "$container_id" pg_isready -q -h 127.0.0.1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then
+            echo "PostgreSQL nao iniciou no prazo." >&2
+            exit 1
+          fi
+          echo "PostgreSQL 17 pronto."
+          docker exec --user postgres "$container_id" bash /test/run.sh
